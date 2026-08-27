@@ -1,0 +1,41 @@
+# Single web service. Background jobs run in-process via Postgres LISTEN/NOTIFY
+# (see app/tasks/outbox_dispatcher.py). Nightly matching + cleanup are driven by
+# GitHub Actions cron hitting /internal/cron/* (see .github/workflows/cron.yml).
+#
+# This eliminates the always-on worker plan; the free tier is enough for the demo
+# (pair with UptimeRobot pinging /health/live every 5 minutes to prevent dyno sleep).
+
+services:
+  - type: web
+    name: commutesync-backend
+    env: docker
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health/ready
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SIGNING_KEY_B64
+        generateValue: true
+      - key: INTERNAL_CRON_TOKEN
+        generateValue: true
+      - key: GOOGLE_MAPS_SERVER_KEY
+        sync: false
+      - key: MAPPLS_CLIENT_ID
+        sync: false
+      - key: MAPPLS_CLIENT_SECRET
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT_JSON_B64
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: PUBLIC_APP_URL
+        value: https://commutesync-backend.onrender.com
+      - key: DEMO_SEED
+        value: "true"

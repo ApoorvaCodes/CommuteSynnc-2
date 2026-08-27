@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: commutesync-postgres
+    environment:
+      POSTGRES_USER: commutesync
+      POSTGRES_PASSWORD: commutesync
+      POSTGRES_DB: commutesync
+    ports:
+      - "5432:5432"
+    volumes:
+      - commutesync-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commutesync"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: commutesync-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: commutesync-mailpit
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web UI
+    environment:
+      MP_MAX_MESSAGES: "5000"
+
+  backend:
+    build:
+      context: ../          # backend/ directory
+      dockerfile: Dockerfile
+    container_name: commutesync-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "5000:8000"
+    environment:
+      # Service-to-service URLs use the compose service names, not localhost.
+      DATABASE_URL: postgresql+asyncpg://commutesync:commutesync@postgres:5432/commutesync
+      REDIS_URL: redis://redis:6379/0
+      JWT_SIGNING_KEY_B64: bWFnaWNkZW1vc2lnbmluZ2tleS1hdC1sZWFzdC0zMmNoYXJzLmJhc2U2NA==
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      EMAIL_FROM: noreply@commutesync.app
+      PUBLIC_APP_URL: http://localhost:5000
+      DEMO_SEED: "true"
+      INTERNAL_CRON_TOKEN: dev-cron-token-change-me
+      # Leave these blank for local — autocomplete falls back to the offline fixture,
+      # FCM no-ops, Resend falls back to Mailpit SMTP.
+      GOOGLE_MAPS_SERVER_KEY: "AIzaSyB6fspgeyE0iEysN4dw5R_q4yxZZM0KhDQ"
+      MAPPLS_CLIENT_ID: ""
+      MAPPLS_CLIENT_SECRET: ""
+      FCM_SERVICE_ACCOUNT_JSON_B64: ""
+      RESEND_API_KEY: ""
+      SENTRY_DSN: ""
+    volumes:
+      # Bind-mount the source so uvicorn --reload picks up edits without a rebuild.
+      - ../:/app
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:asgi_app --host 0.0.0.0 --port 8000 --reload"
+
+volumes:
+  commutesync-pg:

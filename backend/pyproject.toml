@@ -1,0 +1,89 @@
+[tool.poetry]
+name = "commutesync-backend"
+version = "1.0.0"
+description = "CommuteSync FastAPI backend — see ../mvp-fastapi.md"
+authors = ["CommuteSync"]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.12"
+
+# Web stack
+fastapi = "^0.115"
+uvicorn = { extras = ["standard"], version = "^0.32" }
+gunicorn = "^23.0"
+orjson = "^3.10"
+
+# Realtime
+python-socketio = { extras = ["asyncio_client"], version = "^5.11" }
+
+# Data
+sqlalchemy = { extras = ["asyncio"], version = "^2.0" }
+asyncpg = "^0.29"
+alembic = "^1.13"
+geoalchemy2 = "^0.15"
+shapely = "^2.0"
+psycopg2-binary = "^2.9"
+
+# Cache: Socket.IO backplane, idempotency cache, location ring. Background jobs
+# no longer queued via arq — they run in-process via Postgres LISTEN/NOTIFY.
+redis = { extras = ["hiredis"], version = "^5.0" }
+
+# Validation/settings
+pydantic = "^2.7"
+pydantic-settings = "^2.4"
+
+# Auth
+pyjwt = { extras = ["crypto"], version = "^2.9" }
+passlib = { extras = ["bcrypt"], version = "^1.7" }
+bcrypt = "==4.0.1"
+
+# Resilience
+tenacity = "^9.0"
+aiobreaker = "^1.2"
+
+# HTTP
+httpx = "^0.27"
+
+# Observability
+"sentry-sdk" = { extras = ["fastapi"], version = "^2.10" }
+structlog = "^24.4"
+
+# Push and email
+google-auth = "^2.34"
+aiosmtplib = "^3.0"
+
+# Object storage (optional, ADR-13)
+boto3 = { version = "^1.35", optional = true }
+
+# Misc
+python-multipart = "^0.0.10"
+slowapi = "^0.1.9"
+email-validator = "^2.2"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+pytest-asyncio = "^0.24"
+mypy = "^1.11"
+ruff = "^0.6"
+faker = "^28.0"
+
+[tool.poetry.extras]
+storage = ["boto3"]
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
